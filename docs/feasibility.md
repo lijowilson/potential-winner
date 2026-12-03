@@ -7,7 +7,7 @@ This build compares Vision scene labels and the iOS 27 on-device Apple image mod
 1. On the Mac, check out the feasibility branch. Install XcodeGen with Homebrew if necessary, run `xcodegen generate`, and open `RoomMakeover.xcodeproj` in Xcode 27.
 2. Choose your Apple team in Signing & Capabilities, select your iPhone 15 Pro Max and run the RoomMakeover scheme. If signing requires a unique bundle ID, adjust the generated project's identifier locally.
 3. In the app, use Vision at 768 pixels for a clear living room, an exterior, a person-centred photo and a dark or blurry room. Switch to the Apple image model and use **Analyse Selected Photo Again** to compare the same photo. Enable Apple Intelligence and allow the on-device model to download before recording an unavailable result as a defect.
-4. Save the verdict and elapsed milliseconds. Keep personal photos off GitHub. Simulator tests use deterministic results for UI coverage. Device testing checks real import, model availability and inference.
+4. Save the verdict and elapsed milliseconds. Keep personal photos off GitHub. Simulator UI tests use deterministic verdicts. A simulator integration test sends an encoded JPEG through ImageIO and Vision. Another checks that batch processing exports all six method and size combinations even when input is corrupt. These checks run without the target phone. A physical iPhone test covers the Photos library flow, Apple image model availability and inference, and accuracy and timing on the intended hardware.
 
 ## Benchmark design
 
