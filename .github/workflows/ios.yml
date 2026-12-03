@@ -1,0 +1,91 @@
+name: iOS
+
+on:
+  push:
+    branches: ['feature/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    name: Build and test on iPhone simulator
+    runs-on: xcode-27
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Generate the Xcode project
+        run: |
+          xcodebuild -version
+          if ! command -v xcodegen >/dev/null; then
+            brew install xcodegen
+          fi
+          xcodegen generate
+
+      - name: Choose an available iPhone simulator
+        id: simulator
+        run: |
+          device_id=$(xcrun simctl list devices available --json | jq -er '
+            .devices | to_entries
+            | map(select(.key | startswith("com.apple.CoreSimulator.SimRuntime.iOS-")))
+            | sort_by(.key | split(".") | last | split("-") | .[1:] | map(tonumber))
+            | reverse
+            | map(.value[] | select(.isAvailable and (.name | startswith("iPhone"))))
+            | first | .udid
+          ')
+          echo "id=$device_id" >> "$GITHUB_OUTPUT"
+
+      - name: Run XCTest
+        env:
+          SIMULATOR_ID: ${{ steps.simulator.outputs.id }}
+        run: |
+          mkdir -p TestArtifacts
+          xcodebuild test \
+            -project RoomMakeover.xcodeproj \
+            -scheme RoomMakeover \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -parallel-testing-enabled NO \
+            -resultBundlePath TestArtifacts/RoomMakeover.xcresult \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee TestArtifacts/xcodebuild.log
+
+      - name: Export XCTest screenshots
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        env:
+          SIMULATOR_ID: ${{ steps.simulator.outputs.id }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          if [ -d TestArtifacts/RoomMakeover.xcresult ]; then
+            mkdir -p TestArtifacts/Screenshots
+            if ! xcrun xcresulttool export attachments \
+              --path TestArtifacts/RoomMakeover.xcresult \
+              --output-path TestArtifacts/Screenshots; then
+              echo "::warning::Screenshot export failed. XCTest attachments may be viewed in the result bundle."
+            fi
+          fi
+          if [ "$JOB_STATUS" = failure ] && [ -d TestArtifacts ]; then
+            xcrun simctl io "$SIMULATOR_ID" screenshot TestArtifacts/SimulatorOnFailure.png || true
+          fi
+
+      - name: Upload test results and screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator-${{ github.sha }}
+          path: TestArtifacts/
+          if-no-files-found: warn
+          retention-days: 14

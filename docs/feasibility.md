@@ -1,0 +1,20 @@
+# Room photo feasibility build
+
+This build compares Vision scene labels and the iOS 27 on-device Apple image model. It exposes 384, 768 and 1280 pixel resize limits and shows the analysis time after photo import. The 768 pixel default, source bounds and Vision confidence thresholds are prototype settings. No room accuracy result has been recorded.
+
+## Run on the target iPhone
+
+1. On the Mac, check out the feasibility branch. Install XcodeGen with Homebrew if necessary, run `xcodegen generate`, and open `RoomMakeover.xcodeproj` in Xcode 27.
+2. Choose your Apple team in Signing & Capabilities, select your iPhone 15 Pro Max and run the RoomMakeover scheme. If signing requires a unique bundle ID, adjust the generated project's identifier locally.
+3. In the app, use Vision at 768 pixels for a clear living room, an exterior, a person-centred photo and a dark or blurry room. Switch to the Apple image model and use **Analyse Selected Photo Again** to compare the same photo. Enable Apple Intelligence and allow the on-device model to download before recording an unavailable result as a defect.
+4. Save the verdict and elapsed milliseconds. Keep personal photos off GitHub. Simulator tests use deterministic results for UI coverage. Device testing checks real import, model availability and inference.
+
+## Benchmark design
+
+Use the interactive build for initial smoke checks. A batch harness and labelled corpus are needed before the full holdout run. Record one row per photo, method and size. Suggested fields:
+
+```csv
+photo_id,expected,method,long_edge_px,verdict,model_status,elapsed_ms,notes
+```
+
+Record low-quality and ambiguous inputs separately from clear rooms and clear negatives. Track unavailable and failed runs independently inside the result counts. Use the [architecture acceptance criteria](architecture/README.md) to choose the input size and whether local validation is sufficient.
