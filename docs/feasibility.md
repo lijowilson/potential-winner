@@ -11,10 +11,12 @@ This build compares Vision scene labels and the iOS 27 on-device Apple image mod
 
 ## Benchmark design
 
-Use the interactive build for initial smoke checks. A batch harness and labelled corpus are needed before the full holdout run. Record one row per photo, method and size. Suggested fields:
+Use the interactive build for initial smoke checks. For the holdout, put labelled HEIC, JPEG or PNG files into a dataset folder with subfolders named `usable`, `unsupported` and `retake`. In a Debug build, select **Photo Benchmark**, then **Choose Dataset Folder** once. The app runs both local methods at all three sizes and exports one CSV row per photo, method and size:
 
 ```csv
-photo_id,expected,method,long_edge_px,verdict,model_status,elapsed_ms,notes
+photo_id,expected,method,long_edge_px,verdict,model_status,elapsed_ms
 ```
 
 Record low-quality and ambiguous inputs separately from clear rooms and clear negatives. Track unavailable and failed runs independently inside the result counts. Use the [architecture acceptance criteria](architecture/README.md) to choose the input size and whether local validation is sufficient.
+
+Use `python3 scripts/summarize-benchmark.py room-photo-benchmark.csv` on the Mac to summarize acceptance, false accepts, retakes, status counts and percentile timing. Use generic filenames before sharing the CSV. Record the iOS version and whether the model was already downloaded alongside the results.

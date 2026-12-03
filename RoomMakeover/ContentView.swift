@@ -69,6 +69,12 @@ struct ContentView: View {
                     }
 
                     photoStatus
+
+                    #if DEBUG
+                    NavigationLink("Photo Benchmark") {
+                        PhotoBenchmarkView()
+                    }
+                    #endif
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding()

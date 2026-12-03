@@ -20,6 +20,14 @@ struct RoomPhotoAssessment: Sendable {
     let verdict: RoomPhotoVerdict
     let detail: String
     let elapsedMilliseconds: Int
+    var status: Status = .classified
+
+    enum Status: String, Sendable {
+        case classified
+        case invalidInput
+        case modelUnavailable
+        case inferenceFailed
+    }
 }
 
 enum RoomPhotoAnalyzer {
@@ -47,9 +55,15 @@ enum RoomPhotoAnalyzer {
     private static func assess(_ data: Data, longEdge: Int, mode: RoomPhotoMode) async -> RoomPhotoAssessment {
         let start = DispatchTime.now().uptimeNanoseconds
 
-        func result(_ verdict: RoomPhotoVerdict, _ detail: String) -> RoomPhotoAssessment {
+        func result(
+            _ verdict: RoomPhotoVerdict,
+            _ detail: String,
+            status: RoomPhotoAssessment.Status = .classified
+        ) -> RoomPhotoAssessment {
             let elapsed = DispatchTime.now().uptimeNanoseconds - start
-            return RoomPhotoAssessment(verdict: verdict, detail: detail, elapsedMilliseconds: Int(elapsed / 1_000_000))
+            return RoomPhotoAssessment(
+                verdict: verdict, detail: detail, elapsedMilliseconds: Int(elapsed / 1_000_000), status: status
+            )
         }
 
         guard (384...1280).contains(longEdge),
@@ -62,7 +76,7 @@ enum RoomPhotoAnalyzer {
               height >= minimumShortEdge,
               width <= maximumSourcePixels / height
         else {
-            return result(.retake, "Choose a clear, full-size photo from Photos.")
+            return result(.retake, "Choose a clear, full-size photo from Photos.", status: .invalidInput)
         }
 
         let options: [CFString: Any] = [
@@ -73,7 +87,7 @@ enum RoomPhotoAnalyzer {
         guard !Task.isCancelled,
               let photo = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
         else {
-            return result(.retake, "Choose another photo and try again.")
+            return result(.retake, "Choose another photo and try again.", status: .invalidInput)
         }
 
         do {
@@ -87,7 +101,10 @@ enum RoomPhotoAnalyzer {
                 })
             case .foundationModels:
                 guard #available(iOS 27, *), SystemLanguageModel.default.isAvailable else {
-                    return result(.retake, "The Apple image model is unavailable here. Check Apple Intelligence or choose Vision.")
+                    return result(
+                        .retake, "The Apple image model is unavailable here. Check Apple Intelligence or choose Vision.",
+                        status: .modelUnavailable
+                    )
                 }
                 verdict = try await classifyWithFoundationModels(photo)
             }
@@ -100,7 +117,10 @@ enum RoomPhotoAnalyzer {
                 return result(.unsupported, "Use a wide photo of a living room. Portraits, outdoor scenes and other rooms are outside this prototype.")
             }
         } catch {
-            return result(.retake, "Photo analysis was unavailable. Try this photo again or choose another one.")
+            return result(
+                .retake, "Photo analysis was unavailable. Try this photo again or choose another one.",
+                status: .inferenceFailed
+            )
         }
     }
 

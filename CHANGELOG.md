@@ -3,6 +3,7 @@
 ## 0.1.0 — Feasibility build
 
 - Added the SwiftUI Photos picker, local photo validation, and configurable Vision and Apple image model comparison.
+- Added a Debug batch benchmark with CSV export and a summary script.
 - Added simulator unit and UI checks with screenshots from GitHub Actions.
 
 ## Discovery
