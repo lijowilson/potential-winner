@@ -141,7 +141,7 @@ struct ContentView: View {
                 symbol: symbol(for: assessment),
                 needsAction: assessment.verdict != .usable
             )
-            if assessment.verdict == .usable, assessment.status == .available {
+            if assessment.verdict == .usable, assessment.status == .classified {
                 Button {
                     keepItem = ""
                     selectedGoal = .moreOpen
