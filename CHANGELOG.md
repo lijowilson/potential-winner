@@ -1,6 +1,7 @@
 # Changelog
 
 - Added a designer agent and an owner approval gate for UI mockups, with QA screenshots required before PR review.
+- Recorded the ivory and espresso design revision and Room Makeover conventions informed by LuminaClean.
 
 ## Unreleased
 
