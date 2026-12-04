@@ -17,6 +17,20 @@ Status: proposed product scope. The device feasibility gate is pending. This bac
 - Pilot with eight Australian households. Aim for six finding one useful change, four trying it within 48 hours, and zero keep-item or reversible-only violations. Treat these as proposed pilot targets.
 - Get design approval before building UI changes. QA posts screenshots and exact-commit CI evidence before review. See [milestones and approvals](phase-1.md).
 
+## FEAS-01 — Compare Apple Intelligence and external AI
+
+**Decision:** Which model can reliably validate photos and produce useful advice from one or more views? The two tasks can use different models.
+
+| Candidate | Trial |
+|---|---|
+| Apple Vision | Run the current baseline on the iPhone 15 Pro Max and record scene verdicts, failures, and latency. |
+| Apple Intelligence | Verify availability on the iPhone. Test living-room validation, furniture recognition across one and three labelled views, and an A$0 plan that preserves the chosen item. Record model unavailable and inconclusive outcomes separately. |
+| OpenAI or Gemini | Keep as an optional comparison if the local result misses the gate or leaves a material device coverage gap. Request approval for the provider, test-data transfer and spending cap first. Start with synthetic or approved, metadata-stripped fixtures. |
+
+Use the same labelled room cases, instructions and output fields wherever the candidates support them. Record room acceptance and false acceptance, furniture and cross-view consistency, adherence to keep and no-buy constraints, usefulness of each move, unsupported fit claims, and median and p95 response time. For cloud candidates, include estimated and measured cost per room, network failure behaviour, applicable data handling and retention terms, and device coverage.
+
+Prefer on-device processing if it meets the [validation targets](architecture/README.md) and [pilot criteria](#feasibility-and-pilot). Compare cloud only when the evidence identifies a gap it may close. If neither approach meets the requirements, narrow the feature or ask the user for more context before proceeding. Cloud credentials belong server-side under the app’s own API billing. Provide explicit consent before sending any customer photo off-device.
+
 ## Processing boundaries
 
 Keep photo analysis on device in the proposed MVP. Apple Vision validates photos in the baseline; Apple Intelligence is the proposed model for advice and multi-view understanding. A cloud comparison with OpenAI or Gemini requires separate approval for cost and external processing, explicit user consent, a metadata-stripped copy, and server-side API credentials under the app’s own billing.
