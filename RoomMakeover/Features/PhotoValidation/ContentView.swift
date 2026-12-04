@@ -19,11 +19,22 @@ struct ContentView: View {
         case importFailed
     }
 
+    private enum RoomAdviceState {
+        case inactive
+        case setup
+        case generating(RoomAdviceRequest)
+        case result(RoomAdviceRequest, [RoomAdviceStep])
+    }
+
     @State private var selection: PhotosPickerItem?
     @State private var longEdge = RoomPhotoAnalyzer.defaultLongEdge
     @State private var mode = RoomPhotoMode.vision
     @State private var request: AnalysisRequest?
     @State private var photoState: PhotoState
+    @State private var roomAdviceState = RoomAdviceState.inactive
+    @State private var keepItem = ""
+    @State private var selectedGoal = RoomAdviceGoal.moreOpen
+    @State private var showsKeepItemError = false
     @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 44
     #if DEBUG
     @State private var showingTestingTools = false
@@ -40,7 +51,11 @@ struct ContentView: View {
                     Text("Room Makeover")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(RoomDesign.secondaryInk)
-                    photoStatus
+                    if case .inactive = roomAdviceState {
+                        photoStatus
+                    } else {
+                        roomAdviceContent
+                    }
 
                     #if DEBUG
                     Button {
@@ -126,6 +141,22 @@ struct ContentView: View {
                 symbol: symbol(for: assessment),
                 needsAction: assessment.verdict != .usable
             )
+            if assessment.verdict == .usable, assessment.status == .classified {
+                Button {
+                    keepItem = ""
+                    selectedGoal = .moreOpen
+                    showsKeepItemError = false
+                    roomAdviceState = .setup
+                } label: {
+                    Label("Plan this room", systemImage: "list.bullet.clipboard")
+                        .font(.headline)
+                        .foregroundStyle(RoomDesign.actionInk)
+                        .frame(maxWidth: .infinity, minHeight: 54)
+                        .background(RoomDesign.actionBackground, in: .rect(cornerRadius: 16))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("plan-room-button")
+            }
             photoPicker("Choose Another Photo")
         case .importFailed:
             verdictHeading("Couldn’t open this photo")
@@ -136,6 +167,152 @@ struct ContentView: View {
             )
             photoPicker("Choose Another Photo")
         }
+    }
+
+    @ViewBuilder
+    private var roomAdviceContent: some View {
+        switch roomAdviceState {
+        case .inactive:
+            EmptyView()
+        case .setup:
+            roomAdviceSetup
+        case .generating:
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Preparing your plan")
+                    .font(.system(size: titleSize, weight: .bold))
+                    .accessibilityAddTraits(.isHeader)
+                ProgressView("Turning your goal into steps…")
+                    .tint(RoomDesign.brass)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(20)
+                    .background(RoomDesign.surface, in: .rect(cornerRadius: 20))
+                Label("Your photo stays on this iPhone.", systemImage: "lock")
+                    .font(.footnote)
+                    .foregroundStyle(RoomDesign.secondaryInk)
+            }
+            .accessibilityIdentifier("room-advice-loading")
+        case let .result(adviceRequest, steps):
+            roomAdviceResult(for: adviceRequest, steps: steps)
+        }
+    }
+
+    private var roomAdviceSetup: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Text("Plan this room")
+                .font(.system(size: titleSize, weight: .bold))
+                .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Keep one item")
+                    .font(.headline)
+                TextField("e.g. grey corner sofa", text: $keepItem)
+                    .textInputAutocapitalization(.sentences)
+                    .autocorrectionDisabled()
+                    .onSubmit { validateKeepItem() }
+                    .onChange(of: keepItem) { _, value in
+                        if RoomAdviceRequest(keepItem: value, goal: selectedGoal) != nil {
+                            showsKeepItemError = false
+                        }
+                    }
+                    .padding(14)
+                    .background(RoomDesign.surface, in: .rect(cornerRadius: 14))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 14)
+                            .strokeBorder(RoomDesign.outline)
+                    }
+                    .accessibilityIdentifier("keep-item-field")
+                if showsKeepItemError {
+                    Text("Name one item you want to keep before showing your plan.")
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(RoomDesign.clay)
+                        .accessibilityIdentifier("keep-item-validation-error")
+                }
+                Text("Name one item you want to keep. We will not assume anything else about the room.")
+                    .font(.footnote)
+                    .foregroundStyle(RoomDesign.secondaryInk)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Text("What would help most?")
+                    .font(.headline)
+                Picker("Room goal", selection: $selectedGoal) {
+                    ForEach(RoomAdviceGoal.allCases) { goal in
+                        Text(goal.title).tag(goal)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("room-advice-goal")
+            }
+            Button("Show my plan") {
+                guard let adviceRequest = RoomAdviceRequest(keepItem: keepItem, goal: selectedGoal) else {
+                    showsKeepItemError = true
+                    return
+                }
+                roomAdviceState = .generating(adviceRequest)
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(350))
+                    guard !Task.isCancelled else { return }
+                    roomAdviceState = .result(adviceRequest, RoomAdviceGenerator.generate(for: adviceRequest))
+                }
+            }
+            .font(.headline)
+            .foregroundStyle(RoomDesign.actionInk)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background(RoomDesign.actionBackground, in: .rect(cornerRadius: 16))
+            .buttonStyle(.plain)
+            .disabled(RoomAdviceRequest(keepItem: keepItem, goal: selectedGoal) == nil)
+            .opacity(RoomAdviceRequest(keepItem: keepItem, goal: selectedGoal) == nil ? 0.45 : 1)
+            .accessibilityIdentifier("show-room-advice-button")
+        }
+        .accessibilityIdentifier("room-advice-setup")
+    }
+
+    private func validateKeepItem() {
+        showsKeepItemError = RoomAdviceRequest(keepItem: keepItem, goal: selectedGoal) == nil
+    }
+
+    private func roomAdviceResult(for adviceRequest: RoomAdviceRequest, steps: [RoomAdviceStep]) -> some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Text("A plan around your \(adviceRequest.keepItem)")
+                .font(.system(size: titleSize, weight: .bold))
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("room-advice-title")
+            Text("Goal: \(adviceRequest.goal.title)")
+                .font(.headline)
+                .foregroundStyle(RoomDesign.secondaryInk)
+            ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
+                HStack(alignment: .top, spacing: 12) {
+                    Text("\(index + 1)")
+                        .font(.headline)
+                        .foregroundStyle(RoomDesign.brass)
+                        .frame(width: 28, height: 28)
+                        .background(RoomDesign.brassSurface, in: .circle)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(step.title).font(.headline)
+                        Text(step.detail).foregroundStyle(RoomDesign.secondaryInk)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(20)
+                .background(RoomDesign.surface, in: .rect(cornerRadius: 20))
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Recommendation \(index + 1) of \(steps.count). \(step.title). \(step.detail)")
+            }
+            Button("Adjust my plan") {
+                roomAdviceState = .setup
+            }
+            .font(.headline)
+            .foregroundStyle(RoomDesign.actionInk)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background(RoomDesign.actionBackground, in: .rect(cornerRadius: 16))
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("adjust-room-advice-button")
+            Button("Choose another photo") {
+                roomAdviceState = .inactive
+                selection = nil
+            }
+            .frame(minHeight: 44)
+            .accessibilityIdentifier("advice-choose-photo-button")
+        }
+        .accessibilityIdentifier("room-advice-result")
     }
 
     private var examplePhoto: some View {
@@ -294,6 +471,7 @@ struct ContentView: View {
     }
 
     private func startAnalysis(of item: PhotosPickerItem) {
+        roomAdviceState = .inactive
         request = AnalysisRequest(item: item, longEdge: longEdge, mode: mode)
         photoState = .loading
     }

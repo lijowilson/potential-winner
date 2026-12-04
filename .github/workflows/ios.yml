@@ -86,7 +86,7 @@ jobs:
         run: |
           screenshots=TestArtifacts/Screenshots
           for appearance in Light Dark; do
-            for screen in 'Photo selection' 'Usable room' 'Retake' 'Unsupported scene'; do
+            for screen in 'Photo selection' 'Usable room' 'Retake' 'Unsupported scene' 'Plan setup' 'Advice plan'; do
               prefix="$appearance - ${screen}_"
               filename=$(jq -er --arg prefix "$prefix" '
                 [.[] | .attachments[]
