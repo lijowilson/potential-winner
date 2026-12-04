@@ -1,6 +1,6 @@
 # Room photo validation redesign
 
-Status: revision 2 proposed. Owner approval is pending. The ivory and espresso mockup board was shared in the project conversation. Record the approved revision in the implementation PR before starting UI changes.
+Status: revision 2 approved by the owner in the project conversation. The ivory and espresso mockup is the implementation reference.
 
 ## Proposed flow
 
