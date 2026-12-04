@@ -1,0 +1,41 @@
+name: Appetize simulator package
+on:
+  push:
+    branches: [build/appetize-simulator]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build arm64 simulator app
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen generate
+          xcodebuild build -project RoomMakeover.xcodeproj -scheme RoomMakeover \
+            -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO
+      - name: Archive and verify app
+        run: |
+          app=build/Build/Products/Debug-iphonesimulator/RoomMakeover.app
+          test -f "$app/Info.plist"
+          xcrun lipo -verify_arch arm64 "$app/RoomMakeover"
+          xcrun vtool -show-build "$app/RoomMakeover" | grep -q IOSSIMULATOR
+          ditto -c -k --keepParent "$app" RoomMakeover-Appetize.zip
+          unzip -tq RoomMakeover-Appetize.zip
+          unzip -Z1 RoomMakeover-Appetize.zip > package-contents.txt
+          grep -Fxq RoomMakeover.app/Info.plist package-contents.txt
+          grep -Fxq RoomMakeover.app/RoomMakeover package-contents.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RoomMakeover-Appetize
+          path: RoomMakeover-Appetize.zip
+          if-no-files-found: error
+          retention-days: 14
