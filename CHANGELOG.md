@@ -22,3 +22,4 @@
 
 - Added the Designer role, owner approval for UI mockups, and screenshot evidence before PR review.
 - Recorded the ivory and espresso design revision and Room Makeover conventions informed by LuminaClean.
+- Documented the proposed MVP backlog, photo coverage experiment and on-device advice gates.

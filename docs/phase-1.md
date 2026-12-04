@@ -1,15 +1,17 @@
 # Phase 1 work and approvals
 
+See the [MVP backlog](mvp.md) for proposed features and their acceptance criteria.
+
 | Stage | Owner | Deliverable and exit evidence |
 |---|---|---|
 | 0. Discovery | Lead, research, architecture, product | Review this plan, local-first processing, living-room scope and text-based guidance. Owner approves before implementation. |
 | 1. Feasibility | iOS, QA, lead | Build a small photo import and validation spike. Compare at least one practical baseline against the local image model. Produce benchmark CSV and summary with quality and latency results, including unavailable and uncertain cases. Use a single on-device session to gather evidence. Lead can proceed if agreed targets are met. Bring the owner in for scope, cloud processing or spend decisions. |
-| 2. MVP build | iOS, QA, lead | Deliver the photo flow, reuse-first guidance and audited optional Australian links. CI runs build, unit tests and simulator UI checks. QA inspects screenshots and failures. Lead reviews the exact PR revision, fixes issues and reruns checks. |
+| 2. MVP build | iOS, QA, lead | Deliver the photo flow and reuse-first guidance. Australian shopping links are conditional on the core flow proving useful. CI runs build, unit tests and simulator UI checks. QA inspects screenshots and failures. Lead reviews the exact PR revision, fixes issues and reruns checks. |
 | 3. Device and merge | Owner, QA, lead | Run the Xcode build on the iPhone 15 Pro Max. Exercise a clear lounge, a portrait/exterior, a poor-quality shot, reuse advice, and an AU product link. Carry forward the spike evidence and rerun on-device model checks if the implementation changed. Owner approves the merge after lead sign-off. Release is a separate decision. |
 
 ## Current work
 
-The scope review was merged in PR #1. The first feasibility build and simulator checks are on the feature branch. Photo quality thresholds and classification targets await device evidence. See the [device and benchmark instructions](feasibility.md).
+The scope review was merged in PR #1. The feasibility build and ivory redesign are on main. Photo quality thresholds and classification targets await device evidence. See the [device and benchmark instructions](feasibility.md).
 
 ## Work packages
 
