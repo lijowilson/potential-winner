@@ -1,5 +1,7 @@
 # Changelog
 
+- Added a designer agent and an owner approval gate for UI mockups, with QA screenshots required before PR review.
+
 ## Unreleased
 
 - Proposed a local-first iPhone living-room refresh MVP, feasibility benchmark and staged QA plan.
