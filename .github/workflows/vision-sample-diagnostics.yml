@@ -19,6 +19,7 @@ jobs:
         run: |
           command -v xcodegen >/dev/null || brew install xcodegen
           cat > RoomMakeoverTests/VisionSampleDiagnosticsTests.swift <<'SWIFT'
+          import CryptoKit
           import Foundation
           import ImageIO
           import UIKit
@@ -30,10 +31,11 @@ jobs:
               @MainActor
               func testBundledSamples() async throws {
                   print("VISION-DIAG iOS \(UIDevice.current.systemVersion)")
-                  let fixtures = ["ExampleLivingRoom", "ExampleOutdoor"]
+                  let fixtures = ["SampleLivingRoom", "SampleOutdoor", "UserRoom"]
                   for name in fixtures {
-                      let asset = try XCTUnwrap(UIImage(named: name), "Missing fixture \(name)")
-                      let jpeg = try XCTUnwrap(asset.jpegData(compressionQuality: 0.95))
+                      let url = try XCTUnwrap(Bundle.main.url(forResource: "Diagnostic\(name)", withExtension: "jpg"))
+                      let jpeg = try Data(contentsOf: url)
+                      print("VISION-DIAG \(name) bytes=\(jpeg.count) \(SHA256.hash(data: jpeg))")
                       let source = try XCTUnwrap(CGImageSourceCreateWithData(jpeg as CFData, nil))
                       for longEdge in [384, 768, 1280] {
                           let verdict = await RoomPhotoAnalyzer.analyze(jpeg, longEdge: longEdge, mode: .vision)
@@ -61,6 +63,9 @@ jobs:
               }
           }
           SWIFT
+          cp RoomMakeover/Assets.xcassets/ExampleLivingRoom.imageset/photo.jpg RoomMakeover/DiagnosticSampleLivingRoom.jpg
+          cp RoomMakeover/Assets.xcassets/ExampleOutdoor.imageset/photo.jpg RoomMakeover/DiagnosticSampleOutdoor.jpg
+          cp diagnostics/redacted-living-room.jpeg RoomMakeover/DiagnosticUserRoom.jpg
           xcodegen generate
       - name: Run Vision diagnostics
         run: |
