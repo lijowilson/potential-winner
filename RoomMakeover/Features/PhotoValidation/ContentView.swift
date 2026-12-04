@@ -24,6 +24,10 @@ struct ContentView: View {
     @State private var mode = RoomPhotoMode.vision
     @State private var request: AnalysisRequest?
     @State private var photoState: PhotoState
+    @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 44
+    #if DEBUG
+    @State private var showingTestingTools = false
+    #endif
 
     init() {
         _photoState = State(initialValue: Self.initialState())
@@ -33,54 +37,41 @@ struct ContentView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    Text("Choose a living room photo that shows the furniture and some of the surrounding space.")
-                        .font(.body)
-
-                    VStack(alignment: .leading, spacing: 12) {
-                        Picker("Analysis method", selection: $mode) {
-                            ForEach(RoomPhotoMode.allCases) { option in
-                                Text(label(for: option)).tag(option)
-                            }
-                        }
-                        Picker("Processing size", selection: $longEdge) {
-                            ForEach([384, 768, 1280], id: \.self) { size in
-                                Text("\(size) px").tag(size)
-                            }
-                        }
-                        Text("Processing size is the maximum length of the photo’s longest side during analysis.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    PhotosPicker(
-                        selection: $selection,
-                        matching: .images,
-                        preferredItemEncoding: .current
-                    ) {
-                        Label("Choose Photo", systemImage: "photo")
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .accessibilityIdentifier("room-photo-picker")
-
-                    if let selection {
-                        Button("Analyse Selected Photo Again") {
-                            startAnalysis(of: selection)
-                        }
-                    }
-
+                    Text("Room Makeover")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(RoomDesign.secondaryInk)
                     photoStatus
 
                     #if DEBUG
-                    NavigationLink("Photo Benchmark") {
-                        PhotoBenchmarkView()
+                    Button {
+                        showingTestingTools = true
+                    } label: {
+                        Label("Testing tools", systemImage: "slider.horizontal.3")
+                            .font(.footnote.weight(.medium))
+                            .frame(minHeight: 44)
                     }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(RoomDesign.secondaryInk)
+                    .accessibilityIdentifier("testing-tools-link")
                     #endif
                 }
+                .frame(maxWidth: 540, alignment: .leading)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 18)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding()
             }
-            .navigationTitle("Room Makeover")
+            .background(RoomDesign.canvas.ignoresSafeArea())
+            .foregroundStyle(RoomDesign.ink)
+            .toolbar(.hidden, for: .navigationBar)
         }
+        #if DEBUG
+        .sheet(isPresented: $showingTestingTools) {
+            NavigationStack {
+                testingTools
+            }
+        }
+        .preferredColorScheme(Self.debugAppearance)
+        #endif
         .onChange(of: selection) { _, item in
             if let item {
                 startAnalysis(of: item)
@@ -100,46 +91,195 @@ struct ContentView: View {
     private var photoStatus: some View {
         switch photoState {
         case .idle:
-            EmptyView()
+            Text("Start with a room photo")
+                .font(.system(size: titleSize, weight: .bold))
+                .accessibilityAddTraits(.isHeader)
+            examplePhoto
+            Text("Choose a photo that shows the main furniture and the space around it.")
+                .foregroundStyle(RoomDesign.secondaryInk)
+            photoPicker("Choose Photo")
+            Label("Your photo is analysed on this iPhone.", systemImage: "lock")
+                .font(.footnote)
+                .foregroundStyle(RoomDesign.secondaryInk)
         case .loading:
             ProgressView("Checking your photo")
+                .tint(RoomDesign.brass)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(20)
+                .background(RoomDesign.surface, in: .rect(cornerRadius: 20))
+            photoPicker("Choose Another Photo")
         case let .result(assessment, preview, completedRequest):
+            verdictHeading(title(for: assessment))
             if let preview {
-                Image(uiImage: preview)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(maxHeight: 280)
-                    .clipShape(.rect(cornerRadius: 16))
-                    .accessibilityLabel("Selected photo")
+                selectedPhoto(Image(uiImage: preview), blur: 0)
             }
-            VStack(alignment: .leading, spacing: 8) {
-                Text(title(for: assessment.verdict))
-                    .font(.headline)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("room-photo-verdict")
-                Text(assessment.detail)
-                if let completedRequest {
-                    Text("\(label(for: completedRequest.mode)) · Up to \(completedRequest.longEdge) px")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                Text("Analysis time: \(assessment.elapsedMilliseconds) ms")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+            #if DEBUG
+            if completedRequest == nil {
+                selectedPhoto(
+                    Image(assessment.verdict == .unsupported ? "ExampleOutdoor" : "ExampleLivingRoom"),
+                    blur: assessment.verdict == .retake ? 5 : 0
+                )
             }
+            #endif
+            statusHelp(
+                detail: assessment.detail,
+                symbol: symbol(for: assessment),
+                needsAction: assessment.verdict != .usable
+            )
+            photoPicker("Choose Another Photo")
         case .importFailed:
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Couldn’t open this photo")
-                    .font(.headline)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("room-photo-verdict")
-                Text("Choose another photo or try again if it is still downloading from iCloud.")
+            verdictHeading("Couldn’t open this photo")
+            statusHelp(
+                detail: "Choose another photo or try again if it is still downloading from iCloud.",
+                symbol: "exclamationmark",
+                needsAction: true
+            )
+            photoPicker("Choose Another Photo")
+        }
+    }
+
+    private var examplePhoto: some View {
+        Color.clear
+            .aspectRatio(1.55, contentMode: .fit)
+            .overlay {
+                Image("ExampleLivingRoom")
+                    .resizable()
+                    .scaledToFill()
+                    .accessibilityHidden(true)
+            }
+            .overlay(alignment: .bottomLeading) {
+                Text("Example photo")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(RoomDesign.ink)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(RoomDesign.canvas, in: .capsule)
+                    .padding(12)
+            }
+            .clipShape(.rect(cornerRadius: 20))
+    }
+
+    private func selectedPhoto(_ image: Image, blur: CGFloat) -> some View {
+        image.resizable()
+            .scaledToFit()
+            .frame(maxWidth: .infinity, maxHeight: 300)
+            .blur(radius: blur)
+            .background(RoomDesign.surface)
+            .clipShape(.rect(cornerRadius: 20))
+            .accessibilityLabel("Selected photo")
+    }
+
+    private func photoPicker(_ label: LocalizedStringKey) -> some View {
+        PhotosPicker(selection: $selection, matching: .images, preferredItemEncoding: .current) {
+            Label(label, systemImage: "photo")
+                .font(.headline)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(RoomDesign.actionInk)
+                .frame(maxWidth: .infinity, minHeight: 54)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 4)
+                .background(RoomDesign.actionBackground, in: .rect(cornerRadius: 16))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("room-photo-picker")
+    }
+
+    private func verdictHeading(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .font(.system(size: titleSize, weight: .bold))
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("room-photo-verdict")
+    }
+
+    private func statusHelp(detail: String, symbol: String, needsAction: Bool) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: symbol)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(needsAction ? RoomDesign.clay : RoomDesign.brass)
+                .padding(12)
+                .background(needsAction ? RoomDesign.claySurface : RoomDesign.brassSurface, in: .circle)
+                .accessibilityHidden(true)
+            Text(detail)
+                .foregroundStyle(RoomDesign.secondaryInk)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(20)
+        .background(RoomDesign.surface, in: .rect(cornerRadius: 20))
+        .overlay {
+            RoundedRectangle(cornerRadius: 20)
+                .strokeBorder(RoomDesign.outline)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private func symbol(for assessment: RoomPhotoAssessment) -> String {
+        if assessment.status == .modelUnavailable || assessment.status == .inferenceFailed {
+            return "exclamationmark"
+        }
+        return switch assessment.verdict {
+        case .usable: "checkmark"
+        case .retake: "camera"
+        case .unsupported: "photo"
+        }
+    }
+
+    #if DEBUG
+    private var testingTools: some View {
+        Form {
+            Section("Photo analysis") {
+                Picker("Analysis method", selection: $mode) {
+                    ForEach(RoomPhotoMode.allCases) { option in
+                        Text(label(for: option)).tag(option)
+                    }
+                }
+                Picker("Processing size", selection: $longEdge) {
+                    ForEach([384, 768, 1280], id: \.self) { size in
+                        Text("\(size) px").tag(size)
+                    }
+                }
+                if let selection {
+                    Button("Analyse Selected Photo Again") {
+                        showingTestingTools = false
+                        startAnalysis(of: selection)
+                    }
+                }
+            }
+            if case let .result(assessment, _, completedRequest) = photoState, let completedRequest {
+                Section("Last analysis") {
+                    LabeledContent("Method", value: label(for: completedRequest.mode))
+                    LabeledContent("Processing size", value: "\(completedRequest.longEdge) px")
+                    LabeledContent("Analysis time", value: "\(assessment.elapsedMilliseconds) ms")
+                }
+            }
+            Section {
+                NavigationLink("Photo Benchmark") {
+                    PhotoBenchmarkView()
+                }
+                .accessibilityIdentifier("photo-benchmark-link")
+            }
+        }
+        .navigationTitle("Testing tools")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Done") { showingTestingTools = false }
             }
         }
     }
 
-    private func title(for verdict: RoomPhotoVerdict) -> LocalizedStringKey {
-        switch verdict {
+    private static var debugAppearance: ColorScheme? {
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("--appearance-dark") { return .dark }
+        if arguments.contains("--appearance-light") { return .light }
+        return nil
+    }
+    #endif
+
+    private func title(for assessment: RoomPhotoAssessment) -> LocalizedStringKey {
+        if assessment.status == .modelUnavailable { return "Apple image model unavailable" }
+        if assessment.status == .inferenceFailed { return "Photo analysis couldn’t finish" }
+        return switch assessment.verdict {
         case .usable: "Living room photo looks usable"
         case .retake: "Try a clearer photo"
         case .unsupported: "Choose a living room photo"

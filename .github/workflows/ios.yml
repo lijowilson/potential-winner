@@ -82,6 +82,21 @@ jobs:
             xcrun simctl io "$SIMULATOR_ID" screenshot TestArtifacts/SimulatorOnFailure.png || true
           fi
 
+      - name: Verify light and dark screenshot evidence
+        run: |
+          screenshots=TestArtifacts/Screenshots
+          for appearance in Light Dark; do
+            for screen in 'Photo selection' 'Usable room' 'Retake' 'Unsupported scene'; do
+              prefix="$appearance - ${screen}_"
+              filename=$(jq -er --arg prefix "$prefix" '
+                [.[] | .attachments[]
+                  | select(.suggestedHumanReadableName | startswith($prefix))
+                  | .exportedFileName] | first
+              ' "$screenshots/manifest.json")
+              test -s "$screenshots/$filename"
+            done
+          done
+
       - name: Upload test results and screenshots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
