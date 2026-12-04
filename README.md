@@ -4,6 +4,7 @@ Phase 1 is in feasibility testing. Build 0.2.0 imports a photo and compares two 
 
 - [Architecture and feasibility](docs/architecture/README.md)
 - [Market analysis](docs/research/market.md)
+- [MVP backlog](docs/mvp.md)
 - [Milestones and approvals](docs/phase-1.md)
 - [Agent workflow](AGENTS.md)
 - [Version history](CHANGELOG.md)
