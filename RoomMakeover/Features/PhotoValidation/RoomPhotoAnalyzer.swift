@@ -1,6 +1,7 @@
 import Foundation
 import FoundationModels
 import ImageIO
+import os
 import Vision
 
 enum RoomPhotoMode: String, CaseIterable, Identifiable, Sendable {
@@ -31,6 +32,10 @@ struct RoomPhotoAssessment: Sendable {
 }
 
 enum RoomPhotoAnalyzer {
+    #if DEBUG
+    private static let modelLogger = Logger(subsystem: "com.lijowilson.roommakeover", category: "PhotoModel")
+    #endif
+
     // Starting inputs for the feasibility comparison, subject to device benchmarking.
     static let defaultLongEdge = 768
     static let minimumShortEdge = 240
@@ -54,15 +59,23 @@ enum RoomPhotoAnalyzer {
 
     private static func assess(_ data: Data, longEdge: Int, mode: RoomPhotoMode) async -> RoomPhotoAssessment {
         let start = DispatchTime.now().uptimeNanoseconds
+        #if DEBUG
+        let runID = UUID().uuidString
+        #endif
 
         func result(
             _ verdict: RoomPhotoVerdict,
             _ detail: String,
             status: RoomPhotoAssessment.Status = .classified
         ) -> RoomPhotoAssessment {
-            let elapsed = DispatchTime.now().uptimeNanoseconds - start
+            let elapsedMilliseconds = Int((DispatchTime.now().uptimeNanoseconds - start) / 1_000_000)
+            #if DEBUG
+            modelLogger.notice(
+                "RoomMakeover model run=\(runID, privacy: .public) method=\(mode.rawValue, privacy: .public) size=\(longEdge) status=\(status.rawValue, privacy: .public) verdict=\(verdict.rawValue, privacy: .public) ms=\(elapsedMilliseconds)"
+            )
+            #endif
             return RoomPhotoAssessment(
-                verdict: verdict, detail: detail, elapsedMilliseconds: Int(elapsed / 1_000_000), status: status
+                verdict: verdict, detail: detail, elapsedMilliseconds: elapsedMilliseconds, status: status
             )
         }
 
@@ -96,7 +109,14 @@ enum RoomPhotoAnalyzer {
             case .vision:
                 let request = VNClassifyImageRequest()
                 try VNImageRequestHandler(cgImage: photo).perform([request])
-                verdict = classify((request.results ?? []).map {
+                let observations = request.results ?? []
+                #if DEBUG
+                let labels = observations.prefix(8).map {
+                    "\($0.identifier)=\(String(format: "%.3f", $0.confidence))"
+                }.joined(separator: ", ")
+                modelLogger.notice("RoomMakeover model run=\(runID, privacy: .public) labels=\(labels, privacy: .public)")
+                #endif
+                verdict = classify(observations.map {
                     (label: $0.identifier, confidence: $0.confidence)
                 })
             case .foundationModels:
@@ -117,6 +137,12 @@ enum RoomPhotoAnalyzer {
                 return result(.unsupported, "Use a wide photo of a living room. Portraits, outdoor scenes and other rooms are outside this prototype.")
             }
         } catch {
+            #if DEBUG
+            let failure = error as NSError
+            modelLogger.error(
+                "RoomMakeover model run=\(runID, privacy: .public) errorDomain=\(failure.domain, privacy: .public) errorCode=\(failure.code)"
+            )
+            #endif
             return result(
                 .retake, "Photo analysis was unavailable. Try this photo again or choose another one.",
                 status: .inferenceFailed
