@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0 — Ivory photo validation design
+
+- Added the approved ivory and espresso photo-validation screens with a reusable adaptive design system.
+- Moved feasibility controls into Debug testing tools and added light and dark simulator coverage.
+
 ## 0.1.0 — Feasibility build
 
 - Added the SwiftUI Photos picker, local photo validation, and configurable Vision and Apple image model comparison.
