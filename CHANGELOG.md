@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Room Advice MVP iteration 1
+
+- Added an approved, local-only room-advice flow for usable photo results: one keep item, one goal and three deterministic no-buy recommendations.
+- Added validation, accessibility labels, light/dark UI coverage and CI screenshot evidence for advice setup and results.
+
 ## 0.2.0 — Ivory photo validation design
 
 - Added the approved ivory and espresso photo-validation screens with a reusable adaptive design system.

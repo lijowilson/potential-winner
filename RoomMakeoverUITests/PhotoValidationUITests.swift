@@ -46,6 +46,8 @@ final class PhotoValidationUITests: XCTestCase {
             title: "Choose a living room photo",
             screenshot: "Unsupported scene"
         )
+        let app = launch(in: .light, fixture: "--fixture-unsupported")
+        XCTAssertFalse(element("plan-room-button", in: app).exists)
     }
 
     func testTestingToolsCanOpenPhotoBenchmark() {
@@ -64,6 +66,67 @@ final class PhotoValidationUITests: XCTestCase {
         XCTAssertTrue(benchmark.isHittable)
         benchmark.tap()
         XCTAssertTrue(app.buttons["Choose Dataset Folder"].waitForExistence(timeout: 5))
+    }
+
+    func testUsablePhotoCanCreateRoomAdvicePlan() {
+        for appearance in Appearance.allCases {
+            let app = launch(in: appearance, fixture: "--fixture-usable")
+            let plan = element("plan-room-button", in: app)
+            XCTAssertTrue(plan.waitForExistence(timeout: 5))
+            if !plan.isHittable { app.scrollViews.firstMatch.swipeUp() }
+            plan.tap()
+
+            let keepItem = app.textFields["keep-item-field"]
+            XCTAssertTrue(keepItem.waitForExistence(timeout: 5))
+            keepItem.tap()
+            keepItem.typeText("grey sofa")
+            keepItem.typeText("\n")
+            let showPlan = element("show-room-advice-button", in: app)
+            if !showPlan.isHittable { app.scrollViews.firstMatch.swipeUp() }
+            XCTAssertTrue(showPlan.isHittable)
+            captureScreen(app, named: "Plan setup", in: appearance)
+            showPlan.tap()
+
+            let loading = element("room-advice-loading", in: app)
+            XCTAssertTrue(loading.waitForExistence(timeout: 2))
+            let title = element("room-advice-title", in: app)
+            XCTAssertTrue(title.waitForExistence(timeout: 5))
+            captureScreen(app, named: "Advice plan", in: appearance)
+            XCTAssertEqual(title.label, "A plan around your grey sofa")
+            XCTAssertTrue(app.staticTexts["Goal: More open"].exists)
+            XCTAssertTrue(app.staticTexts["1"].exists)
+            XCTAssertTrue(app.staticTexts["2"].exists)
+            XCTAssertTrue(app.staticTexts["3"].exists)
+        }
+    }
+
+    func testRoomAdviceRequiresKeepItemAndSupportsLessClutteredGoal() {
+        let app = launch(in: .light, fixture: "--fixture-usable")
+        let plan = element("plan-room-button", in: app)
+        XCTAssertTrue(plan.waitForExistence(timeout: 5))
+        if !plan.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        plan.tap()
+
+        let keepItem = app.textFields["keep-item-field"]
+        XCTAssertTrue(keepItem.waitForExistence(timeout: 5))
+        keepItem.tap()
+        keepItem.typeText("   \n")
+        XCTAssertTrue(element("keep-item-validation-error", in: app).waitForExistence(timeout: 5))
+
+        keepItem.tap()
+        keepItem.typeText("bookcase\n")
+        let lessCluttered = app.buttons["Less cluttered"]
+        XCTAssertTrue(lessCluttered.waitForExistence(timeout: 5))
+        lessCluttered.tap()
+        let showPlan = element("show-room-advice-button", in: app)
+        if !showPlan.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        XCTAssertTrue(showPlan.isHittable)
+        showPlan.tap()
+
+        let title = element("room-advice-title", in: app)
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        XCTAssertEqual(title.label, "A plan around your bookcase")
+        XCTAssertTrue(app.staticTexts["Goal: Less cluttered"].exists)
     }
 
     private func assertVerdict(from fixture: String, title: String, screenshot: String) {
