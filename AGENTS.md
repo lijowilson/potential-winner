@@ -6,4 +6,10 @@ Commission research and architecture in parallel when independent. Ask the produ
 
 Keep affected docs, milestone status, and the changelog current in the same PR. Use the repository's versioning convention and record any bump. Report the tested commit, checks and artifacts, any gaps, and the next decision. Escalate scope, spending, privacy, device-only checks, and unresolved access once independent work is complete.
 
+## UI design approval
+
+For new user-facing flows or material changes to layout, visual styling, interaction or navigation, assign the designer first. Place reviewable mockups and a short design spec in the relevant PR, issue or project conversation. Record the design revision and the owner's explicit approval in the implementation PR. Begin UI implementation after that approval. Return material changes to the owner for review before implementing them.
+
+The designer specifies reusable typography, semantic colours, spacing, components and accessibility expectations. Cover the relevant success, loading, empty and failure states. QA compares implemented screens with the approved design and posts screenshots with the tested commit and CI link in the PR before owner or lead review. The lead checks that evidence and obtains the owner's merge approval.
+
 Project-scoped role files are under .codex/agents. Copy them to another project's .codex/agents, or your ~/.codex/agents for personal reuse. The main Codex session is the lead. Ask it to delegate explicitly and collect short evidence-based handoffs. Select Astra at low effort for architecture, Sol at medium for implementation and lead review, and Luna or Sol at low for bounded research, backlog and routine QA where supported. Escalate model effort for debugging only when warranted. Role files inherit the session model for portability. Avoid assigning multiple agents to the same question.

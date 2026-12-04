@@ -17,3 +17,8 @@
 
 - Proposed a local-first iPhone living-room refresh MVP, feasibility benchmark and staged QA plan.
 - Added market research and reusable Codex agent role definitions.
+
+## Project workflow
+
+- Added the Designer role, owner approval for UI mockups, and screenshot evidence before PR review.
+- Recorded the ivory and espresso design revision and Room Makeover conventions informed by LuminaClean.
