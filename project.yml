@@ -1,0 +1,47 @@
+name: RoomMakeover
+options:
+  deploymentTarget:
+    iOS: "26.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  RoomMakeover:
+    type: application
+    platform: iOS
+    sources: [RoomMakeover]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lijowilson.roommakeover
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        TARGETED_DEVICE_FAMILY: "1"
+  RoomMakeoverTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [RoomMakeoverTests]
+    dependencies:
+      - target: RoomMakeover
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+  RoomMakeoverUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [RoomMakeoverUITests]
+    dependencies:
+      - target: RoomMakeover
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  RoomMakeover:
+    build:
+      targets:
+        RoomMakeover: all
+    test:
+      targets:
+        - RoomMakeoverTests
+        - RoomMakeoverUITests
