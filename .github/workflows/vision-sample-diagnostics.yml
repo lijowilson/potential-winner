@@ -1,0 +1,85 @@
+name: Vision sample diagnostics
+on:
+  push:
+    branches: [build/vision-sample-diagnostics]
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Prepare diagnostic test
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          cat > RoomMakeoverTests/VisionSampleDiagnosticsTests.swift <<'SWIFT'
+          import Foundation
+          import ImageIO
+          import UIKit
+          import Vision
+          import XCTest
+          @testable import RoomMakeover
+
+          final class VisionSampleDiagnosticsTests: XCTestCase {
+              @MainActor
+              func testBundledSamples() async throws {
+                  print("VISION-DIAG iOS \(UIDevice.current.systemVersion)")
+                  let fixtures = ["ExampleLivingRoom", "ExampleOutdoor"]
+                  for name in fixtures {
+                      let asset = try XCTUnwrap(UIImage(named: name), "Missing fixture \(name)")
+                      let jpeg = try XCTUnwrap(asset.jpegData(compressionQuality: 0.95))
+                      let source = try XCTUnwrap(CGImageSourceCreateWithData(jpeg as CFData, nil))
+                      for longEdge in [384, 768, 1280] {
+                          let verdict = await RoomPhotoAnalyzer.analyze(jpeg, longEdge: longEdge, mode: .vision)
+                          print("VISION-DIAG \(name) \(longEdge) verdict=\(verdict.verdict.rawValue) status=\(verdict.status.rawValue) ms=\(verdict.elapsedMilliseconds)")
+                          let image = try XCTUnwrap(CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                              kCGImageSourceCreateThumbnailFromImageAlways: true,
+                              kCGImageSourceCreateThumbnailWithTransform: true,
+                              kCGImageSourceThumbnailMaxPixelSize: longEdge
+                          ] as CFDictionary))
+                          let request = VNClassifyImageRequest()
+                          do {
+                              try VNImageRequestHandler(cgImage: image).perform([request])
+                              let labels = (request.results ?? []).prefix(8).map {
+                                  "\($0.identifier)=\(String(format: "%.3f", $0.confidence))"
+                              }
+                              print("VISION-DIAG \(name) \(longEdge) labels: \(labels.joined(separator: ", "))")
+                          } catch {
+                              let e = error as NSError
+                              print("VISION-DIAG \(name) \(longEdge) error=\(e.domain):\(e.code) \(e.localizedDescription)")
+                              XCTFail("Vision error for \(name) at \(longEdge) px")
+                          }
+                          XCTAssertEqual(verdict.status, .classified)
+                      }
+                  }
+              }
+          }
+          SWIFT
+          xcodegen generate
+      - name: Run Vision diagnostics
+        run: |
+          mkdir -p TestArtifacts
+          xcrun simctl list devices available --json > TestArtifacts/simulators.json
+          device=$(jq -er '[.devices | to_entries[] | select(.key | test("iOS-[0-9]")) | .value[] | select(.isAvailable and (.name | startswith("iPhone"))) | .udid] | first' TestArtifacts/simulators.json)
+          xcodebuild test -project RoomMakeover.xcodeproj -scheme RoomMakeover \
+            -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO \
+            -only-testing:RoomMakeoverTests/VisionSampleDiagnosticsTests \
+            -resultBundlePath TestArtifacts/VisionSample.xcresult CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee TestArtifacts/xcodebuild.log
+      - name: Record diagnostic summary
+        if: always()
+        run: |
+          if [ -e TestArtifacts/xcodebuild.log ]; then
+            grep '^VISION-DIAG ' TestArtifacts/xcodebuild.log | tee TestArtifacts/vision-results.txt || true
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Vision-sample-diagnostics
+          path: TestArtifacts/
