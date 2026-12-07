@@ -12,3 +12,5 @@ Phase 1 is in feasibility testing. Build 0.2.0 imports a photo and compares two 
 Initial test device: iPhone 15 Pro Max. The native build is planned for Xcode on macOS and simulator CI on GitHub Actions.
 
 [Run the feasibility build on an iPhone](docs/feasibility.md).
+
+[Deploy the optional Cloudflare image-editing prototype](room-makeover-worker/README.md).
