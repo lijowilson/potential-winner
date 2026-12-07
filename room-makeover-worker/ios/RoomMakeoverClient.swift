@@ -1,0 +1,77 @@
+import Foundation
+import ImageIO
+import UniformTypeIdentifiers
+
+struct RoomMakeoverClient {
+    let baseURL: URL
+    let previewToken: String
+
+    enum ClientError: Error {
+        case invalidPhoto
+        case invalidResponse
+        case server(statusCode: Int, message: String)
+    }
+
+    private struct EditResponse: Decodable {
+        let imageBase64: Data
+    }
+
+    private struct ErrorResponse: Decodable {
+        let error: String
+    }
+
+    static func uploadJPEG(from photoData: Data) throws -> Data {
+        guard let source = CGImageSourceCreateWithData(photoData as CFData, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any],
+              let width = properties[kCGImagePropertyPixelWidth as String] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight as String] as? Int,
+              width > 0, height > 0 else {
+            throw ClientError.invalidPhoto
+        }
+
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: min(511, max(width, height)),
+        ]
+        guard let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
+              max(thumbnail.width, thumbnail.height) <= 511 else {
+            throw ClientError.invalidPhoto
+        }
+
+        let jpeg = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(
+            jpeg as CFMutableData, UTType.jpeg.identifier as CFString, 1, nil
+        ) else {
+            throw ClientError.invalidPhoto
+        }
+        let compression = [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary
+        CGImageDestinationAddImage(destination, thumbnail, compression)
+        guard CGImageDestinationFinalize(destination) else { throw ClientError.invalidPhoto }
+        return jpeg as Data
+    }
+
+    func edit(photoData: Data, prompt: String) async throws -> Data {
+        let jpeg = try Self.uploadJPEG(from: photoData)
+        let boundary = UUID().uuidString
+        var request = URLRequest(url: baseURL.appendingPathComponent("v1").appendingPathComponent("makeover"))
+        request.httpMethod = "POST"
+        request.timeoutInterval = 120
+        request.setValue("Bearer \(previewToken)", forHTTPHeaderField: "Authorization")
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+
+        var body = Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"image\"; filename=\"room.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".utf8)
+        body.append(jpeg)
+        body.append(Data("\r\n--\(boundary)\r\nContent-Disposition: form-data; name=\"prompt\"\r\n\r\n".utf8))
+        body.append(Data(prompt.utf8))
+        body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+
+        let (data, response) = try await URLSession.shared.upload(for: request, from: body)
+        guard let http = response as? HTTPURLResponse else { throw ClientError.invalidResponse }
+        if http.statusCode != 200 {
+            let message = (try? JSONDecoder().decode(ErrorResponse.self, from: data))?.error
+            throw ClientError.server(statusCode: http.statusCode, message: message ?? "Request failed.")
+        }
+        return try JSONDecoder().decode(EditResponse.self, from: data).imageBase64
+    }
+}

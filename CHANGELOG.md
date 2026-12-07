@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added a standalone Cloudflare Workers prototype for reference-photo editing and a sample Swift upload client.
+
 ## 0.2.0 — Ivory photo validation design
 
 - Added the approved ivory and espresso photo-validation screens with a reusable adaptive design system.
