@@ -21,12 +21,12 @@ struct ContentView: View {
 
     @State private var selection: PhotosPickerItem?
     @State private var longEdge = RoomPhotoAnalyzer.defaultLongEdge
-    @State private var mode = RoomPhotoMode.vision
     @State private var request: AnalysisRequest?
     @State private var photoState: PhotoState
     @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 44
     #if DEBUG
     @State private var showingTestingTools = false
+    @State private var comparisonMode = RoomPhotoMode.foundationModels
     #endif
 
     init() {
@@ -74,7 +74,7 @@ struct ContentView: View {
         #endif
         .onChange(of: selection) { _, item in
             if let item {
-                startAnalysis(of: item)
+                startAnalysis(of: item, mode: .foundationModels)
             } else {
                 request = nil
                 photoState = .idle
@@ -126,6 +126,16 @@ struct ContentView: View {
                 symbol: symbol(for: assessment),
                 needsAction: assessment.verdict != .usable
             )
+            #if DEBUG
+            if assessment.verdict == .usable {
+                if let completedRequest, completedRequest.item == selection {
+                    cloudflarePreview(for: completedRequest)
+                        .id(completedRequest.id)
+                } else if completedRequest == nil, let fixture = Self.cloudflareFixture {
+                    CloudflarePreviewView(generate: fixture)
+                }
+            }
+            #endif
             photoPicker("Choose Another Photo")
         case .importFailed:
             verdictHeading("Couldn’t open this photo")
@@ -225,10 +235,39 @@ struct ContentView: View {
     }
 
     #if DEBUG
+    private func cloudflarePreview(for request: AnalysisRequest) -> CloudflarePreviewView {
+        let generate = RoomMakeoverClient.configuredPreview().map { client in
+            { () async throws -> Data in
+                guard let data = try await request.item.loadTransferable(type: Data.self) else {
+                    throw RoomMakeoverClient.ClientError.invalidPhoto
+                }
+                try Task.checkCancellation()
+                return try await client.edit(photoData: data)
+            }
+        }
+        return CloudflarePreviewView(generate: generate)
+    }
+
+    private static var cloudflareFixture: (() async throws -> Data)? {
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("--fixture-cloudflare-failure") {
+            return { throw URLError(.notConnectedToInternet) }
+        }
+        if arguments.contains("--fixture-cloudflare-success") {
+            return {
+                guard let image = UIImage(named: "ExampleLivingRoom")?.jpegData(compressionQuality: 0.8) else {
+                    throw RoomMakeoverClient.ClientError.invalidResponse
+                }
+                return image
+            }
+        }
+        return nil
+    }
+
     private var testingTools: some View {
         Form {
             Section("Photo analysis") {
-                Picker("Analysis method", selection: $mode) {
+                Picker("Analysis method", selection: $comparisonMode) {
                     ForEach(RoomPhotoMode.allCases) { option in
                         Text(label(for: option)).tag(option)
                     }
@@ -241,7 +280,7 @@ struct ContentView: View {
                 if let selection {
                     Button("Analyse Selected Photo Again") {
                         showingTestingTools = false
-                        startAnalysis(of: selection)
+                        startAnalysis(of: selection, mode: comparisonMode)
                     }
                 }
             }
@@ -293,7 +332,7 @@ struct ContentView: View {
         }
     }
 
-    private func startAnalysis(of item: PhotosPickerItem) {
+    private func startAnalysis(of item: PhotosPickerItem, mode: RoomPhotoMode) {
         request = AnalysisRequest(item: item, longEdge: longEdge, mode: mode)
         photoState = .loading
     }

@@ -48,6 +48,39 @@ final class PhotoValidationUITests: XCTestCase {
         )
     }
 
+    func testCloudflarePreviewDisplaysEditedImageAfterTap() {
+        for appearance in Appearance.allCases {
+            let app = launch(in: appearance, fixture: "--fixture-usable", extra: "--fixture-cloudflare-success")
+            let generate = app.buttons["cloudflare-preview-generate"]
+            XCTAssertTrue(generate.waitForExistence(timeout: 5))
+            let result = element("cloudflare-preview-image", in: app)
+            XCTAssertFalse(result.exists)
+            reveal(generate, in: app)
+            generate.tap()
+            XCTAssertTrue(result.waitForExistence(timeout: 5))
+            reveal(result, in: app)
+            captureScreen(app, named: "Cloudflare edited preview", in: appearance)
+        }
+    }
+
+    func testCloudflarePreviewFailureOffersRetry() {
+        let app = launch(in: .light, fixture: "--fixture-usable", extra: "--fixture-cloudflare-failure")
+        let generate = app.buttons["cloudflare-preview-generate"]
+        XCTAssertTrue(generate.waitForExistence(timeout: 5))
+        reveal(generate, in: app)
+        generate.tap()
+        XCTAssertTrue(app.staticTexts["cloudflare-preview-error"].waitForExistence(timeout: 5))
+        XCTAssertEqual(generate.label, "Try again")
+        XCTAssertTrue(generate.isEnabled)
+    }
+
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<3 where !element.isHittable {
+            app.scrollViews.firstMatch.swipeUp()
+        }
+        XCTAssertTrue(element.isHittable)
+    }
+
     func testTestingToolsCanOpenPhotoBenchmark() {
         let app = launch(in: .light)
         let testingTools = element("testing-tools-link", in: app)
@@ -82,11 +115,14 @@ final class PhotoValidationUITests: XCTestCase {
         }
     }
 
-    private func launch(in appearance: Appearance, fixture: String? = nil) -> XCUIApplication {
+    private func launch(in appearance: Appearance, fixture: String? = nil, extra: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [appearance.launchArgument]
         if let fixture {
             app.launchArguments.append(fixture)
+        }
+        if let extra {
+            app.launchArguments.append(extra)
         }
         app.launch()
         return app

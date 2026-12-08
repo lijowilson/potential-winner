@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
@@ -5,6 +6,15 @@ import UniformTypeIdentifiers
 struct RoomMakeoverClient {
     let baseURL: URL
     let previewToken: String
+
+    static func configuredPreview() -> Self? {
+        guard let token = ProcessInfo.processInfo.environment["ROOM_MAKEOVER_PREVIEW_TOKEN"],
+              !token.isEmpty,
+              let url = URL(string: "https://room-makeover-worker.lijo-k-wilson.workers.dev") else {
+            return nil
+        }
+        return Self(baseURL: url, previewToken: token)
+    }
 
     enum ClientError: Error {
         case invalidPhoto
@@ -51,8 +61,17 @@ struct RoomMakeoverClient {
         return jpeg as Data
     }
 
-    func edit(photoData: Data, prompt: String) async throws -> Data {
+    func edit(photoData: Data) async throws -> Data {
+        try Task.checkCancellation()
         let jpeg = try Self.uploadJPEG(from: photoData)
+        let prompt = """
+        Create a visibly redesigned layout using the furniture and decor in this photo.
+        Make at least two visible placement changes. Reposition one larger piece, such as an existing
+        armchair or coffee table, to improve seating and circulation. Then realign the rug or move
+        an existing plant or accessory to balance the room. Choose only moves that fit this room.
+        Keep walkways and door access clear. Preserve the room, camera angle, and the appearance
+        of the existing pieces. Clear loose laundry if needed, but prioritise the layout changes.
+        """
         let boundary = UUID().uuidString
         var request = URLRequest(url: baseURL.appendingPathComponent("v1").appendingPathComponent("makeover"))
         request.httpMethod = "POST"
@@ -66,6 +85,7 @@ struct RoomMakeoverClient {
         body.append(Data(prompt.utf8))
         body.append(Data("\r\n--\(boundary)--\r\n".utf8))
 
+        try Task.checkCancellation()
         let (data, response) = try await URLSession.shared.upload(for: request, from: body)
         guard let http = response as? HTTPURLResponse else { throw ClientError.invalidResponse }
         if http.statusCode != 200 {
@@ -75,3 +95,4 @@ struct RoomMakeoverClient {
         return try JSONDecoder().decode(EditResponse.self, from: data).imageBase64
     }
 }
+#endif
