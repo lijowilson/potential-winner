@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 — Cloudflare image preview
 
 - Added a standalone Cloudflare Workers prototype for reference-photo editing and a sample Swift upload client.
+- Added a Debug-only Cloudflare preview on the usable-room screen. The user explicitly sends a resized copy and can view the edited image below the original.
+- Added simulator coverage for the edited preview in light and dark appearance and for retry after a request fails.
 
 ## 0.2.0 — Ivory photo validation design
 

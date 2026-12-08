@@ -1,3 +1,4 @@
+#if DEBUG
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
@@ -5,6 +6,15 @@ import UniformTypeIdentifiers
 struct RoomMakeoverClient {
     let baseURL: URL
     let previewToken: String
+
+    static func configuredPreview() -> Self? {
+        guard let token = ProcessInfo.processInfo.environment["ROOM_MAKEOVER_PREVIEW_TOKEN"],
+              !token.isEmpty,
+              let url = URL(string: "https://room-makeover-worker.lijo-k-wilson.workers.dev") else {
+            return nil
+        }
+        return Self(baseURL: url, previewToken: token)
+    }
 
     enum ClientError: Error {
         case invalidPhoto
@@ -51,8 +61,13 @@ struct RoomMakeoverClient {
         return jpeg as Data
     }
 
-    func edit(photoData: Data, prompt: String) async throws -> Data {
+    func edit(photoData: Data) async throws -> Data {
+        try Task.checkCancellation()
         let jpeg = try Self.uploadJPEG(from: photoData)
+        let prompt = """
+        Refresh this room using the existing furniture and decor. Improve the arrangement where practical,
+        keep the original room and camera angle, and preserve the identity of the existing pieces.
+        """
         let boundary = UUID().uuidString
         var request = URLRequest(url: baseURL.appendingPathComponent("v1").appendingPathComponent("makeover"))
         request.httpMethod = "POST"
@@ -66,6 +81,7 @@ struct RoomMakeoverClient {
         body.append(Data(prompt.utf8))
         body.append(Data("\r\n--\(boundary)--\r\n".utf8))
 
+        try Task.checkCancellation()
         let (data, response) = try await URLSession.shared.upload(for: request, from: body)
         guard let http = response as? HTTPURLResponse else { throw ClientError.invalidResponse }
         if http.statusCode != 200 {
@@ -75,3 +91,4 @@ struct RoomMakeoverClient {
         return try JSONDecoder().decode(EditResponse.self, from: data).imageBase64
     }
 }
+#endif

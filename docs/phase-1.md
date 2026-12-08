@@ -22,7 +22,7 @@ The scope review was merged in PR #1. The feasibility build and ivory redesign a
 5. QA reviews advice on five distinct living rooms. Check that every recommended move refers to a visible or user-confirmed item, names a concrete action, avoids unsupported fit claims, and uses only verified catalog destinations for product links.
 6. Backend work is conditional. If local results miss target, QA and architecture first diagnose whether validation, recommendation quality, or device coverage is the problem. Bring any proposed paid processing or photo transfer to the owner.
 
-Phase 1 uses written recommendations. Before/after rendering, AR, live stock and checkout are candidates for future work. The owner can choose rendering at the first review if it is essential, which would change the feasibility work.
+Phase 1 uses written recommendations. The owner approved design CF-1 for a Debug-only Cloudflare image preview on the usable-room screen. The preview requires an explicit upload action and a local Xcode token. It shows progress, the edited image, and retry after failure. Device verification with a test photo is pending. AR, live stock and checkout remain candidates for future work.
 
 ## First owner review
 

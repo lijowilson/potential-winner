@@ -48,6 +48,6 @@ PY
 
 ## Connect the iPhone
 
-Add `ios/RoomMakeoverClient.swift` to the iOS app target. Supply the deployed URL and your private preview token through local development configuration. Pass the original photo's `Data` to `edit(photoData:prompt:)`. The helper uses ImageIO to resize, apply orientation, and encode a fresh JPEG. It returns the edited image bytes for display.
+The [Swift client](../RoomMakeover/Features/CloudflarePreview/RoomMakeoverClient.swift) is part of the Debug app target. Set `ROOM_MAKEOVER_PREVIEW_TOKEN` in the local Xcode Run scheme to the same value as the Worker's `PREVIEW_TOKEN`. The client prepares an orientation-correct JPEG with a longest edge of 511 pixels and returns the edited image bytes. In a Debug build launched from Xcode, select a living-room photo and tap **Generate edited preview** on the usable-room result. The app sends the resized photo after that tap and displays the returned image beneath the original. Choose another photo to clear the preview.
 
 The preview token is intended for private testing. Use per-user authentication and quotas before distributing a build. Generate one result per request. The output is sized to the room photo's orientation with a longest edge of 1024 pixels.
