@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1 — Apple validation and layout preview refinement
+
+- Validate newly selected photos with the Apple image model. The Debug reanalysis tools still let testers explicitly compare Vision.
+- Ask the Cloudflare editor for visible placement changes using existing furnishings, with loose laundry removal as a secondary edit.
+
 ## 0.3.0 — Cloudflare image preview
 
 - Added a standalone Cloudflare Workers prototype for reference-photo editing and a sample Swift upload client.

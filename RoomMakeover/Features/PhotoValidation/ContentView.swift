@@ -21,12 +21,12 @@ struct ContentView: View {
 
     @State private var selection: PhotosPickerItem?
     @State private var longEdge = RoomPhotoAnalyzer.defaultLongEdge
-    @State private var mode = RoomPhotoMode.vision
     @State private var request: AnalysisRequest?
     @State private var photoState: PhotoState
     @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 44
     #if DEBUG
     @State private var showingTestingTools = false
+    @State private var comparisonMode = RoomPhotoMode.foundationModels
     #endif
 
     init() {
@@ -74,7 +74,7 @@ struct ContentView: View {
         #endif
         .onChange(of: selection) { _, item in
             if let item {
-                startAnalysis(of: item)
+                startAnalysis(of: item, mode: .foundationModels)
             } else {
                 request = nil
                 photoState = .idle
@@ -267,7 +267,7 @@ struct ContentView: View {
     private var testingTools: some View {
         Form {
             Section("Photo analysis") {
-                Picker("Analysis method", selection: $mode) {
+                Picker("Analysis method", selection: $comparisonMode) {
                     ForEach(RoomPhotoMode.allCases) { option in
                         Text(label(for: option)).tag(option)
                     }
@@ -280,7 +280,7 @@ struct ContentView: View {
                 if let selection {
                     Button("Analyse Selected Photo Again") {
                         showingTestingTools = false
-                        startAnalysis(of: selection)
+                        startAnalysis(of: selection, mode: comparisonMode)
                     }
                 }
             }
@@ -332,7 +332,7 @@ struct ContentView: View {
         }
     }
 
-    private func startAnalysis(of item: PhotosPickerItem) {
+    private func startAnalysis(of item: PhotosPickerItem, mode: RoomPhotoMode) {
         request = AnalysisRequest(item: item, longEdge: longEdge, mode: mode)
         photoState = .loading
     }

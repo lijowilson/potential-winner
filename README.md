@@ -1,6 +1,6 @@
 # Room Makeover for iPhone
 
-Phase 1 is in feasibility testing. Build 0.3.0 imports a photo, compares two on-device approaches to living-room validation, and adds a Debug-only Cloudflare image preview. Guidance and shopping follow the feasibility gate. The first proposed experience takes one living-room photo from Photos, checks that the space is visible, and suggests changes using existing furniture before offering optional IKEA Australia and Kmart Australia products.
+Phase 1 is in feasibility testing. Build 0.3.1 uses the on-device Apple image model for photo validation and includes a Debug-only Cloudflare layout preview. Debug reanalysis can compare the Apple model with Vision. Guidance and shopping follow the feasibility gate. The first proposed experience takes one living-room photo from Photos, checks that the space is visible, and suggests changes using existing furniture before offering optional IKEA Australia and Kmart Australia products.
 
 - [Architecture and feasibility](docs/architecture/README.md)
 - [Market analysis](docs/research/market.md)

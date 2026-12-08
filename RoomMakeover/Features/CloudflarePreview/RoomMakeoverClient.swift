@@ -65,8 +65,12 @@ struct RoomMakeoverClient {
         try Task.checkCancellation()
         let jpeg = try Self.uploadJPEG(from: photoData)
         let prompt = """
-        Refresh this room using the existing furniture and decor. Improve the arrangement where practical,
-        keep the original room and camera angle, and preserve the identity of the existing pieces.
+        Create a visibly redesigned layout using the furniture and decor in this photo.
+        Make at least two visible placement changes. Reposition one larger piece, such as an existing
+        armchair or coffee table, to improve seating and circulation. Then realign the rug or move
+        an existing plant or accessory to balance the room. Choose only moves that fit this room.
+        Keep walkways and door access clear. Preserve the room, camera angle, and the appearance
+        of the existing pieces. Clear loose laundry if needed, but prioritise the layout changes.
         """
         let boundary = UUID().uuidString
         var request = URLRequest(url: baseURL.appendingPathComponent("v1").appendingPathComponent("makeover"))

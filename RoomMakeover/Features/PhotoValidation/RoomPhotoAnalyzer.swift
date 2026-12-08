@@ -45,7 +45,7 @@ enum RoomPhotoAnalyzer {
     static func analyze(
         _ data: Data,
         longEdge: Int = defaultLongEdge,
-        mode: RoomPhotoMode = .vision
+        mode: RoomPhotoMode = .foundationModels
     ) async -> RoomPhotoAssessment {
         let task = Task.detached(priority: .userInitiated) {
             await assess(data, longEdge: longEdge, mode: mode)
@@ -122,7 +122,7 @@ enum RoomPhotoAnalyzer {
             case .foundationModels:
                 guard #available(iOS 27, *), SystemLanguageModel.default.isAvailable else {
                     return result(
-                        .retake, "The Apple image model is unavailable here. Check Apple Intelligence or choose Vision.",
+                        .retake, "The Apple image model is unavailable. It requires iOS 27 and Apple Intelligence to be enabled and ready.",
                         status: .modelUnavailable
                     )
                 }
